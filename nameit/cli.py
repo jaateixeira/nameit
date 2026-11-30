@@ -116,6 +116,9 @@ def parse_arguments(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                                  "(the default when run in a terminal and no method is given)")
     mode_group.add_argument("-y", "--yes", action="store_true",
                             help="Never ask: use the majority vote (the default in scripts and pipes)")
+    parser.add_argument("--skip-duplicates", action="store_true",
+                        help="When several files are byte-identical copies of the same paper, rename only the "
+                             "first and leave the others alone (different files of one paper are always kept)")
     parser.add_argument("--bib", metavar="FILE", type=Path,
                         help="Also write a BibTeX entry for every paper found to FILE. An existing file is "
                              "appended to (papers whose DOI is already in it are skipped), never overwritten")
@@ -268,6 +271,14 @@ def print_plan(plans: Sequence[RenamePlan], dry_run: bool) -> None:
         else:
             table.add_row(item.source.name, f"[yellow]skipped: {item.reason}[/yellow]", "")
     console.print(table)
+    duplicates = [item for item in plans if item.duplicate_of]
+    if duplicates:
+        console.print(f"[yellow]{len(duplicates)} file(s) hold a paper that is already in this run or on disk:[/yellow]")
+        for item in duplicates:
+            kind = "identical copy of" if item.identical else "same paper as (different file) "
+            console.print(f"  [yellow]•[/yellow] {item.source.name}: {kind} {item.duplicate_of.name if item.duplicate_of else ''}")
+        if any(item.identical and item.status == STATUS_RENAME for item in duplicates):
+            console.print("  Use --skip-duplicates to rename only one of each identical copy.")
 
 
 def plan_with_progress(path: Sequence[str], cli_args: argparse.Namespace) -> list:
@@ -280,7 +291,7 @@ def plan_with_progress(path: Sequence[str], cli_args: argparse.Namespace) -> lis
         chooser = Chooser(console, lambda c: c.publication.render(template))
     if get_verbosity() != NORMAL or chooser is not None:  # prompts and a live progress bar do not mix
         return plan_rename(path, methods, cli_args.recursive, name_format=cli_args.name_format,
-                           strategy=strategy, chooser=chooser)
+                           strategy=strategy, chooser=chooser, skip_identical=cli_args.skip_duplicates)
 
     with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), BarColumn(),
                   MofNCompleteColumn(), console=console, transient=True) as bar:
@@ -290,7 +301,8 @@ def plan_with_progress(path: Sequence[str], cli_args: argparse.Namespace) -> lis
             bar.update(task, total=total, completed=index, description=f"[cyan]{pdf.name[:60]}[/cyan]")
 
         return plan_rename(path, methods, cli_args.recursive, progress=on_progress,
-                           name_format=cli_args.name_format, strategy=strategy)
+                           name_format=cli_args.name_format, strategy=strategy,
+                           skip_identical=cli_args.skip_duplicates)
 
 
 def write_bibliography(plans: Sequence[RenamePlan], cli_args: argparse.Namespace) -> None:

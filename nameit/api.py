@@ -10,6 +10,7 @@
 Crossref method, the network); ``apply_plan`` performs the renames and writes an undo log.
 """
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -19,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Union
 
-from nameit.consensus import Candidate, Decision, decide
+from nameit.consensus import Candidate, Decision, agreement_key, decide
 from nameit.models.data_models import DEFAULT_NAME_TEMPLATE, Publication, validate_name_template
 from nameit.models.exceptions import InvalidNameItPath
 from nameit.models.types import PathLike
@@ -49,6 +50,8 @@ class RenamePlan:
     reason: str = ""
     publication: Optional[Publication] = None   # what was found (used by --bib)
     agreement: str = ""        # strategy "vote": "2/3 agree", "no consensus", "single source", "chosen by user"
+    duplicate_of: Optional[Path] = None   # another file that holds the same paper
+    identical: bool = False               # ...and has exactly the same bytes
     via_git: bool = False      # set by apply_plan: renamed with `git mv` (and so staged)
 
 
@@ -220,13 +223,55 @@ STRATEGY_VOTE = "vote"     # ask every method and take the majority (see nameit.
 ChooserFn = Callable[[Path, Sequence[Candidate], Decision], Optional[Candidate]]
 
 
+def file_digest(path: Path) -> str:
+    """SHA-256 of a file's bytes."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _same_bytes(a: Path, b: Path) -> bool:
+    try:
+        return a.stat().st_size == b.stat().st_size and file_digest(a) == file_digest(b)
+    except OSError:
+        return False
+
+
+def mark_duplicates(plans: Sequence[RenamePlan], on_disk: Dict[Path, Path], skip_identical: bool = False) -> None:
+    """Flag plans whose paper was already seen in this run, or whose new name is already taken on disk.
+
+    The first file (in plan order) is the original; later ones point at it through `duplicate_of`.
+    """
+    by_doi: Dict[str, Path] = {}
+    by_key: Dict[str, Path] = {}
+    for plan in plans:
+        if plan.status not in (STATUS_RENAME, STATUS_UNCHANGED) or plan.publication is None:
+            continue
+        doi = plan.publication.doi.casefold() if plan.publication.doi else None
+        key = agreement_key(plan.publication)
+        original = (by_doi.get(doi) if doi else None) or by_key.get(key) or on_disk.get(plan.source)
+        if original is None or original == plan.source:
+            if doi:
+                by_doi.setdefault(doi, plan.source)
+            by_key.setdefault(key, plan.source)
+            continue
+        plan.duplicate_of = original
+        plan.identical = _same_bytes(plan.source, original)
+        if plan.identical and skip_identical and plan.status == STATUS_RENAME:
+            plan.status, plan.target = STATUS_SKIPPED, None
+            plan.reason = f"identical copy of {original.name}"
+
+
 def plan_rename(path: PathInput,
                 methods: Sequence[str] = (METHOD_CROSSREF,),
                 recursive: bool = False,
                 progress: Optional[ProgressCallback] = None,
                 name_format: Optional[str] = None,
                 strategy: str = STRATEGY_FIRST,
-                chooser: Optional[ChooserFn] = None) -> List[RenamePlan]:
+                chooser: Optional[ChooserFn] = None,
+                skip_identical: bool = False) -> List[RenamePlan]:
     """Work out the new name of every PDF at `path` without renaming anything.
 
     `path` is a PDF, a folder, a glob pattern such as "papers/2024*.pdf", or a list of those.
@@ -238,6 +283,11 @@ def plan_rename(path: PathInput,
     With `strategy="vote"` every method is asked and the majority wins (best-ranked method, i.e. the
     earliest in `methods`, when there is no majority). `chooser(pdf, candidates, decision)` may then
     override the suggestion: it returns the chosen Candidate, or None to skip the file.
+
+    Files that hold the same paper (same DOI, or same first author + year + title) are flagged through
+    `RenamePlan.duplicate_of`; with `skip_identical=True` byte-identical copies are skipped, so only
+    one of them is renamed. Different files of the same paper (say a preprint and the published
+    version) are never skipped: both are kept and flagged.
     """
     validate_name_template(name_format or DEFAULT_NAME_TEMPLATE)
     if strategy not in (STRATEGY_FIRST, STRATEGY_VOTE):
@@ -247,6 +297,7 @@ def plan_rename(path: PathInput,
         raise ValueError(f"Unknown method(s) {unknown}; choose from {sorted(EXTRACTORS)}")
 
     plans: List[RenamePlan] = []
+    on_disk: Dict[Path, Path] = {}
     reserved: List[Path] = []
     pdf_files = collect_pdf_files(path, recursive)
     total = len(pdf_files)
@@ -296,9 +347,12 @@ def plan_rename(path: PathInput,
         if wanted == pdf:
             plans.append(RenamePlan(pdf, pdf, used, STATUS_UNCHANGED, "already named", publication=publication, agreement=agreement))
             continue
+        if wanted.is_file():
+            on_disk[pdf] = wanted
         target = unique_target_path(wanted, reserved)
         reserved.append(target)
         plans.append(RenamePlan(pdf, target, used, STATUS_RENAME, publication=publication, agreement=agreement))
+    mark_duplicates(plans, on_disk, skip_identical)
     return plans
 
 
