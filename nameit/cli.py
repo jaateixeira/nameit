@@ -27,6 +27,7 @@ from nameit.models.data_models import DEFAULT_NAME_TEMPLATE, validate_name_templ
 from nameit.models.exceptions import InvalidNameItPath
 from nameit.models.types import PathLike
 from nameit.utils.unified_logger import logger
+from nameit import __version__
 from nameit.bibtex import write_bib
 from nameit.interactive import Chooser
 
@@ -116,6 +117,7 @@ def parse_arguments(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                                  "(the default when run in a terminal and no method is given)")
     mode_group.add_argument("-y", "--yes", action="store_true",
                             help="Never ask: use the majority vote (the default in scripts and pipes)")
+    parser.add_argument("--version", action="version", version=f"nameit {__version__}")
     parser.add_argument("--skip-duplicates", action="store_true",
                         help="When several files are byte-identical copies of the same paper, rename only the "
                              "first and leave the others alone (different files of one paper are always kept)")
