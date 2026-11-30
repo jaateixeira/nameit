@@ -105,6 +105,18 @@ def family_names(author_field: Optional[str]) -> List[Dict[str, str]]:
     return families
 
 
+def full_names(author_field: Optional[str]) -> List[str]:
+    """'Ada Lovelace; Alan M. Turing' -> ['Lovelace, Ada', 'Turing, Alan M.']."""
+    if not author_field:
+        return []
+    names = []
+    for name in _AUTHOR_SPLIT.split(author_field.strip()):
+        parts = name.split()
+        if parts:
+            names.append(f"{parts[-1]}, {' '.join(parts[:-1])}" if len(parts) > 1 else parts[-1])
+    return names
+
+
 def parse_citation_line(subject: str) -> CitationLine:
     """Read 'Journal Name, 7 (2023) 100818. doi:10.x/y' style subjects.
 
@@ -162,6 +174,8 @@ def publication_from_metadata(raw: RawMetadata) -> Optional[Publication]:
         title=title,
         publication=citation.journal or UNKNOWN_PUBLICATION,
         publisher=publisher_from_doi(citation.doi) or UNKNOWN_PUBLISHER,
+        doi=citation.doi,
+        authors_full=tuple(full_names(raw.author)),
     )
 
 

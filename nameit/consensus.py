@@ -13,8 +13,8 @@ agreeing proposal that has a real value, so an offline "Unknown publication" nev
 a journal another method found.
 """
 import re
-from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence
+from dataclasses import dataclass, replace
+from typing import Any, Dict, List, Optional, Sequence
 
 from nameit.models.data_models import Publication
 
@@ -57,17 +57,26 @@ def _is_real(value: str) -> bool:
 
 
 def _merged(group: List[Candidate]) -> Publication:
-    """Best-ranked proposal, with Unknown journal/publisher filled from agreeing ones."""
+    """Best-ranked proposal, with missing details filled from the agreeing ones.
+
+    Unknown journal / publisher and the bibliographic extras (DOI, full author list, volume, issue,
+    pages) come from the best-ranked agreeing proposal that has a real value.
+    """
     best = group[0].publication
-    fields: Dict[str, str] = {}
+    fields: Dict[str, Any] = {}
     for name in ("publication", "publisher"):
         if not _is_real(getattr(best, name)):
             for other in group[1:]:
                 if _is_real(getattr(other.publication, name)):
                     fields[name] = getattr(other.publication, name)
                     break
-    return Publication(best.authors, best.year, best.title,
-                       fields.get("publication", best.publication), fields.get("publisher", best.publisher))
+    for name in ("doi", "authors_full", "volume", "issue", "pages"):
+        if not getattr(best, name):
+            for other in group[1:]:
+                if getattr(other.publication, name):
+                    fields[name] = getattr(other.publication, name)
+                    break
+    return replace(best, **fields) if fields else best
 
 
 def decide(candidates: Sequence[Candidate]) -> Optional[Decision]:

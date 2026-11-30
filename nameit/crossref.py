@@ -233,7 +233,16 @@ def validate_crossref_returned_meta_data(meta_data: Dict[str, Any], debug: bool 
         year=valid_year,
         title=valid_title,
         publication=valid_publication,
-        publisher=valid_publisher)
+        publisher=valid_publisher,
+        doi=message.get("DOI") or None,
+        authors_full=tuple(_family_given(a) for a in raw_authors),
+        volume=message.get("volume") or None,
+        issue=message.get("issue") or None,
+        pages=message.get("page") or None)
+
+
+def _family_given(author: Dict[str, Any]) -> str:
+    return f"{author['family']}, {author['given']}" if author.get("given") else str(author["family"])
 
 
 def find_doi_in_text(text: str) -> Optional[str]:

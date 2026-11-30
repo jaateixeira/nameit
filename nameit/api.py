@@ -47,6 +47,7 @@ class RenamePlan:
     method: Optional[str] = None
     status: str = STATUS_SKIPPED
     reason: str = ""
+    publication: Optional[Publication] = None   # what was found (used by --bib)
     agreement: str = ""        # strategy "vote": "2/3 agree", "no consensus", "single source", "chosen by user"
     via_git: bool = False      # set by apply_plan: renamed with `git mv` (and so staged)
 
@@ -291,11 +292,11 @@ def plan_rename(path: PathInput,
 
         wanted = target_path_for(pdf, publication.render(name_format or DEFAULT_NAME_TEMPLATE))
         if wanted == pdf:
-            plans.append(RenamePlan(pdf, pdf, used, STATUS_UNCHANGED, "already named", agreement))
+            plans.append(RenamePlan(pdf, pdf, used, STATUS_UNCHANGED, "already named", publication=publication, agreement=agreement))
             continue
         target = unique_target_path(wanted, reserved)
         reserved.append(target)
-        plans.append(RenamePlan(pdf, target, used, STATUS_RENAME, agreement=agreement))
+        plans.append(RenamePlan(pdf, target, used, STATUS_RENAME, publication=publication, agreement=agreement))
     return plans
 
 

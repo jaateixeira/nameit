@@ -79,6 +79,12 @@ class Publication:
     title: str
     publication: str
     publisher: str
+    # Extra bibliographic data used by --bib. They never affect the file name or equality.
+    doi: Optional[str] = field(default=None, compare=False)
+    authors_full: Tuple[str, ...] = field(default=(), compare=False)   # "Family, Given" for every author
+    volume: Optional[str] = field(default=None, compare=False)
+    issue: Optional[str] = field(default=None, compare=False)
+    pages: Optional[str] = field(default=None, compare=False)
 
     @property
     def validate(self) -> dict:

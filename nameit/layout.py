@@ -190,4 +190,6 @@ def extract_publication_from_layout(pdf_file: str) -> Optional[Publication]:
         title=title,
         publication=journal or UNKNOWN_PUBLICATION,
         publisher=publisher_from_doi(doi) or UNKNOWN_PUBLISHER,
+        doi=doi,
+        authors_full=tuple(f"{n.split()[-1]}, {' '.join(n.split()[:-1])}" for n in names),
     )

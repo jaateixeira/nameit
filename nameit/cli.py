@@ -27,6 +27,7 @@ from nameit.models.data_models import DEFAULT_NAME_TEMPLATE, validate_name_templ
 from nameit.models.exceptions import InvalidNameItPath
 from nameit.models.types import PathLike
 from nameit.utils.unified_logger import logger
+from nameit.bibtex import write_bib
 from nameit.interactive import Chooser
 
 from nameit.utils.verbosity import NORMAL, SILENT, configure_output, get_verbosity, vprint, vvprint
@@ -115,6 +116,9 @@ def parse_arguments(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                                  "(the default when run in a terminal and no method is given)")
     mode_group.add_argument("-y", "--yes", action="store_true",
                             help="Never ask: use the majority vote (the default in scripts and pipes)")
+    parser.add_argument("--bib", metavar="FILE", type=Path,
+                        help="Also write a BibTeX entry for every paper found to FILE. An existing file is "
+                             "appended to (papers whose DOI is already in it are skipped), never overwritten")
     # Support for recursion in directory trees
     parser.add_argument('-r', '--recursive', action='store_true', help='Enable recursive processing')
 
@@ -289,6 +293,24 @@ def plan_with_progress(path: Sequence[str], cli_args: argparse.Namespace) -> lis
                            name_format=cli_args.name_format, strategy=strategy)
 
 
+def write_bibliography(plans: Sequence[RenamePlan], cli_args: argparse.Namespace) -> None:
+    found = [(p.publication, p.target.resolve() if p.target else None)
+             for p in plans if p.publication and p.status in (STATUS_RENAME, STATUS_UNCHANGED)]
+    if cli_args.dry_run:
+        if get_verbosity() > SILENT:
+            console.print(f"Would write {len(found)} BibTeX entr{'y' if len(found) == 1 else 'ies'} to {cli_args.bib}.")
+        return
+    try:
+        result = write_bib(cli_args.bib, found)
+    except OSError as e:
+        console.print(f"[red]Cannot write {cli_args.bib}: {e}[/red]")
+        return
+    if get_verbosity() > SILENT:
+        skipped = f", {result.skipped_existing} already in the file" if result.skipped_existing else ""
+        console.print(f"[green]BibTeX: {result.written} entr{'y' if result.written == 1 else 'ies'} "
+                      f"added to {result.path}[/green]{skipped}.")
+
+
 def execute_main_logic(cli_args: argparse.Namespace) -> int:
     if cli_args.undo:
         try:
@@ -326,6 +348,9 @@ def execute_main_logic(cli_args: argparse.Namespace) -> int:
                 console.print(f"Undo with: nameit --undo '{log_path}'")
     elif get_verbosity() > SILENT:
         console.print(f"Would rename {len(renamed)} file(s), skip {len(skipped)}.")
+
+    if cli_args.bib:
+        write_bibliography(plans, cli_args)
 
     nothing_usable = not renamed and not any(p.status == STATUS_UNCHANGED for p in plans)
     return 1 if (skipped and nothing_usable) else 0
