@@ -171,7 +171,9 @@ crossref_mailto = "you@example.org"          # identifies you to Crossref's fast
 The package is published as `nameit-pdf` (the command stays `nameit`). Build and check locally with
 `pip install build twine && python -m build && twine check dist/*`. For TestPyPI, set up trusted publishing once
 (see the header of `.github/workflows/publish-testpypi.yml`), then run that workflow from the Actions tab; it tests,
-builds and uploads without any stored token. Bump `__version__` in `nameit/__init__.py` before each release.
+builds and uploads without any stored token. For the real index use `.github/workflows/publish-pypi.yml` (same one-time trusted-publishing setup on pypi.org,
+environment `pypi`). Release steps: bump `__version__` in `nameit/__init__.py`, add a section to `CHANGELOG.md`,
+merge, tag (`git tag vX.Y.Z && git push origin vX.Y.Z`), create the GitHub release, then run the publish workflow.
 
 ## From Python
 
