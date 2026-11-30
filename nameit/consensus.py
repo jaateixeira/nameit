@@ -25,6 +25,7 @@ UNKNOWN_PREFIX = "Unknown "
 class Candidate:
     method: str
     publication: Publication
+    name: Optional[str] = None        # a file name typed by the user (without .pdf); overrides the format
 
 
 @dataclass(frozen=True)

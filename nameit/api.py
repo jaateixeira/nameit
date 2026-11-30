@@ -265,7 +265,7 @@ def plan_rename(path: PathInput,
             plans.append(RenamePlan(pdf, reason=str(e)))
             continue
 
-        publication, used, agreement = None, None, ""
+        publication, used, agreement, custom_name = None, None, "", None
         if strategy == STRATEGY_VOTE:
             candidates = _collect_candidates(pdf, methods)
             decision = decide(candidates)
@@ -278,7 +278,9 @@ def plan_rename(path: PathInput,
                 if picked is None:
                     plans.append(RenamePlan(pdf, reason="skipped by the user", agreement=agreement))
                     continue
-                if picked.method != decision.method or picked.publication != decision.publication:
+                if picked.name:
+                    publication, used, agreement, custom_name = picked.publication, picked.method, "edited by user", picked.name
+                elif picked.method != decision.method or picked.publication != decision.publication:
                     publication, used, agreement = picked.publication, picked.method, "chosen by user"
         else:
             for method in methods:
@@ -290,7 +292,7 @@ def plan_rename(path: PathInput,
             plans.append(RenamePlan(pdf, reason=f"no metadata found ({', '.join(methods)})"))
             continue
 
-        wanted = target_path_for(pdf, publication.render(name_format or DEFAULT_NAME_TEMPLATE))
+        wanted = target_path_for(pdf, custom_name or publication.render(name_format or DEFAULT_NAME_TEMPLATE))
         if wanted == pdf:
             plans.append(RenamePlan(pdf, pdf, used, STATUS_UNCHANGED, "already named", publication=publication, agreement=agreement))
             continue

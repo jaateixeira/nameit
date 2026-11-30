@@ -86,6 +86,24 @@ class TestChooser(unittest.TestCase):
         self.assertIsNotNone(c(Path("a.pdf"), self.cands, self.decision))
         self.assertIsNotNone(c(Path("b.pdf"), self.cands, self.decision))
 
+    def test_edit_suggested_name(self):
+        picked = self.chooser(["e", "My own name.pdf"])(Path("a.pdf"), self.cands, self.decision)
+        self.assertEqual((picked.method, picked.name), ("manual", "My own name"))
+        self.assertEqual(picked.publication, self.cands[1].publication)      # based on the suggested candidate
+
+    def test_edit_a_numbered_candidate_and_sanitise(self):
+        picked = self.chooser(["e1", 'a:b/c*d?'])(Path("a.pdf"), self.cands, self.decision)
+        self.assertEqual(picked.name, "a_b_c_d_")
+        self.assertEqual(picked.publication, self.cands[0].publication)
+
+    def test_empty_edit_returns_to_the_menu(self):
+        picked = self.chooser(["e", "  ", "1"])(Path("a.pdf"), self.cands, self.decision)
+        self.assertEqual(picked.method, "crossref")
+
+    def test_bad_edit_target_is_asked_again(self):
+        picked = self.chooser(["e9", "e0", "s"])(Path("a.pdf"), self.cands, self.decision)
+        self.assertIsNone(picked)
+
     def test_quit_skips_the_rest(self):
         c = self.chooser(["q"])
         self.assertIsNone(c(Path("a.pdf"), self.cands, self.decision))
@@ -105,6 +123,19 @@ class TestInteractiveRun(unittest.TestCase):
         self.assertNotIn(".pdf.pdf", capture.get())
         self.assertIn("(suggested)", capture.get())
         self.assertTrue(any(p.name.startswith("Najafabadi") for p in tmp.glob("*.pdf")))
+
+
+class TestInteractiveEdit(unittest.TestCase):
+    def test_cli_renames_to_the_typed_name(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copy(SAMPLE, tmp / "paper.pdf")
+        answers = iter(["e", "Big data deep learning (Najafabadi)"])
+        with mock.patch.object(cli, "is_there_internet_access", return_value=False), \
+                mock.patch.object(Console, "input", side_effect=lambda prompt="": next(answers)), \
+                cli.console.capture():
+            self.assertEqual(cli.main(["-i", str(tmp)]), 0)
+        self.assertEqual([p.name for p in tmp.glob("*.pdf")], ["Big data deep learning (Najafabadi).pdf"])
 
 
 class TestPlanRenameVote(unittest.TestCase):
@@ -139,6 +170,12 @@ class TestPlanRenameVote(unittest.TestCase):
         self.assertEqual((skipped.status, skipped.reason), ("skipped", "skipped by the user"))
         other = self.plan(ex, chooser=lambda pdf, cands, dec: cands[1])
         self.assertEqual((other.method, other.agreement), ("layout", "chosen by user"))
+
+    def test_user_typed_name_is_used_for_the_file(self):
+        ex = {"crossref": lambda f: pub(title="One"), "layout": lambda f: pub(title="Two")}
+        item = self.plan(ex, chooser=lambda pdf, cands, dec: Candidate("manual", cands[0].publication, name="Hand made"))
+        self.assertEqual((item.target.name, item.method, item.agreement), ("Hand made.pdf", "manual", "edited by user"))
+        self.assertEqual(item.publication.title, "One")     # --bib still gets the paper's data
 
     def test_first_strategy_is_unchanged(self):
         with mock.patch.dict(api.EXTRACTORS, {"crossref": lambda f: pub(title="One"),
