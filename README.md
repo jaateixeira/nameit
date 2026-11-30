@@ -127,6 +127,7 @@ $ nameit -c -p -l research-articles # all three, in that order (first answer win
 $ nameit -p -l --vote research-articles  # ask both offline methods and take the majority
 $ nameit -i research-articles       # always ask, file by file
 $ nameit --bib refs.bib research-articles   # also write BibTeX entries (appends; never overwrites; skips DOIs already in the file)
+$ nameit --skip-duplicates folder   # rename one of each set of byte-identical copies, leave the rest
 $ nameit -y research-articles       # never ask: majority vote (what scripts and pipes get)
 $ nameit "papers/2024*.pdf"         # patterns: quote them (works on every shell) ...
 $ nameit papers/2024*.pdf a.pdf b/  # ... or let the shell expand them; several paths are fine
@@ -195,6 +196,8 @@ The layout method (`-l`) reads the first page with PyMuPDF: the title is the lar
 How well does it work? An early, informal check by the author on 100+ journal articles downloaded from publisher websites renamed most of them without issues, but that collection and its results were not kept, so the figure cannot be reproduced and we no longer quote a number. Author names with uncommon accents and titles with uncommon characters can be problematic.
 
 BibTeX export (`--bib FILE`): one entry per paper found, with full author list, DOI, volume, issue and pages when Crossref supplied them (the offline methods give authors, title, year, journal and DOI where visible). Titles are double-braced to keep their capitalisation, `&%$#_` are escaped, and a `file` field points at the renamed PDF. An existing .bib is appended to, never rewritten: a paper whose DOI is already there is skipped, and a key clash with a different paper gets a suffix (`a`, `b`, ...). With `-d` nothing is written.
+
+Duplicates: files that hold the same paper (same DOI, or same first author, year and title), or whose new name is already taken by another file on disk, are listed after the plan with `identical copy of` (same bytes) or `same paper as (different file)` (say a preprint and the published version). By default nothing changes: every file is renamed, copies get ` (1)`. `--skip-duplicates` leaves byte-identical copies alone and renames only the first; different files of one paper are always kept.
 
 Wrong-paper guard: PDFs often print DOIs of *other* papers (reference lists). A Crossref answer is only accepted when at least 80% of its title's words appear in the first three pages of the PDF; otherwise that DOI is ignored (shown with `-v`) and the next page is tried. Scanned PDFs without text, and titles under three words, cannot be checked and are accepted.
 
