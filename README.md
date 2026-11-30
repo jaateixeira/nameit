@@ -126,6 +126,7 @@ $ nameit -l research-articles       # page layout only: offline, no DOI needed (
 $ nameit -c -p -l research-articles # all three, in that order (first answer wins)
 $ nameit -p -l --vote research-articles  # ask both offline methods and take the majority
 $ nameit -i research-articles       # always ask, file by file
+$ nameit --bib refs.bib research-articles   # also write BibTeX entries (appends; never overwrites; skips DOIs already in the file)
 $ nameit -y research-articles       # never ask: majority vote (what scripts and pipes get)
 $ nameit "papers/2024*.pdf"         # patterns: quote them (works on every shell) ...
 $ nameit papers/2024*.pdf a.pdf b/  # ... or let the shell expand them; several paths are fine
@@ -192,6 +193,8 @@ If pdf's metadata is not found and the retrieval of metadata via the DOI fails, 
 The layout method (`-l`) reads the first page with PyMuPDF: the title is the largest text near the top (journal banners are skipped), the authors are the lines below it, and the year comes from a published/copyright/citation line. It is a deterministic heuristic, not a trained model, so it can be wrong for unusual designs; use `--dry-run` to check. The journal is only filled when it is visible on the page or in the PDF's subject field.
 
 How well does it work? An early, informal check by the author on 100+ journal articles downloaded from publisher websites renamed most of them without issues, but that collection and its results were not kept, so the figure cannot be reproduced and we no longer quote a number. Author names with uncommon accents and titles with uncommon characters can be problematic.
+
+BibTeX export (`--bib FILE`): one entry per paper found, with full author list, DOI, volume, issue and pages when Crossref supplied them (the offline methods give authors, title, year, journal and DOI where visible). Titles are double-braced to keep their capitalisation, `&%$#_` are escaped, and a `file` field points at the renamed PDF. An existing .bib is appended to, never rewritten: a paper whose DOI is already there is skipped, and a key clash with a different paper gets a suffix (`a`, `b`, ...). With `-d` nothing is written.
 
 Wrong-paper guard: PDFs often print DOIs of *other* papers (reference lists). A Crossref answer is only accepted when at least 80% of its title's words appear in the first three pages of the PDF; otherwise that DOI is ignored (shown with `-v`) and the next page is tried. Scanned PDFs without text, and titles under three words, cannot be checked and are accepted.
 
