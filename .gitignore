@@ -11,3 +11,4 @@ build/
 dist/
 *.egg-info/
 .nameit-undo-*.json
+.idea/
