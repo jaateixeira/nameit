@@ -8,7 +8,7 @@ Debug with -v -vv all the way
 
 Make it working for cross re
 f
-Make it working for keywords 
+Make -l (layout) work for more journal designs; find journal names that are not "Journal of ..."
 
 
 Add use of recursive  -r and dry-run support to features list 
@@ -46,3 +46,5 @@ Features list
 
 * Try to look for further solution for PDF where there are no DOI
 * Maybe renamer for e-books
+
+* Record real Crossref answers (python tools/record_crossref_fixtures.py test-data) and commit test-data/crossref/ so the replay test runs.

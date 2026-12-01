@@ -1,3 +1,4 @@
+import argparse
 import os
 
 
@@ -72,13 +73,15 @@ class PDFEncryptedError(PDFError):
 class InvalidCrossrefDataError(Exception):
     """Raised when essential Crossref metadata fields are missing or invalid."""
     def __init__(self, missing_fields):
+        if isinstance(missing_fields, str):  # a bare string used to be joined character by character
+            missing_fields = [missing_fields]
         message = f"Missing or invalid fields in Crossref metadata: {', '.join(missing_fields)}"
         super().__init__(message)
         self.missing_fields = missing_fields
 
 
 # Filesystem exceptions
-class InvalidNameItPath(FileSystemError):
+class InvalidNameItPath(FileSystemError, argparse.ArgumentTypeError):
     """Raised when a provided path is invalid or doesn't meet PDF requirements.
 
     Args:
