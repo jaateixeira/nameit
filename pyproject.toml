@@ -1,25 +1,4 @@
 [build-system]
-<<<<<<< HEAD
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
-[project]
-name = "nameit"
-version = "0.1.0"
-requires-python = ">=3.10"
-dependencies = [
-    "requests>=2.32,<3",
-    "requests-cache",
-    "python-magic",
-    "habanero>=2,<3",
-    "rich",
-    "loguru",
-]
-
-[tool.setuptools]
-packages = ["utils", "models"]
-py-modules = ["NameIt", "NameItCrossRef", "NameItKeywords", "NameItLayoutLM"]
-=======
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
@@ -85,4 +64,3 @@ show_missing = true
 ignore_missing_imports = true   # habanero, magic, pymupdf, bibtexparser ship no type stubs
 warn_unused_ignores = true
 files = ["nameit"]
->>>>>>> b0e49d2443792ce5961823f76ca55b9ead080efe

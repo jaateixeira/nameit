@@ -7,6 +7,5 @@ habanero>=2,<3
 requests>=2.32,<3
 python-magic
 pymupdf
-tomli>=2;
-python_version < '3.11'
+tomli>=2; python_version < '3.11'
 
